@@ -416,7 +416,12 @@
             <div id="progress-bar" class="h-full bg-gold transition-all duration-300" style="width: 25%"></div>
           </div>
         </div>
-        <form id="candidature-form" class="p-6 sm:p-10" novalidate>
+        <form id="candidature-form" class="p-6 sm:p-10" action="https://sendm8.com/f/2aazimmo@gmail.com" method="POST" novalidate>
+          <input type="hidden" name="_subject" value="Nouvelle candidature – Le Cercle Expansion">
+          <input type="hidden" name="_replyto" id="candidature-replyto" value="">
+          <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+            <label>Ne pas remplir ce champ<input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div class="form-step space-y-6" data-step="1">
             <h3 class="font-serif text-2xl font-bold text-navy mb-1">1. Vos coordonnées</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -443,7 +448,7 @@
           <div class="form-step hidden space-y-6" data-step="4">
             <h3 class="font-serif text-xl font-bold text-navy mb-1">4. Disponibilités &amp; Validation</h3>
             <input type="text" name="availability" placeholder="Ex : Mardis et jeudis matin" class="w-full px-4 py-3 rounded-xl bg-white border border-cream-dark text-sm">
-            <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" id="privacy-consent" required class="accent-navy w-4 h-4 mt-1"><span class="text-xs sm:text-sm text-charcoal/90">J’ai pris connaissance de la politique de confidentialité et j’accepte l’utilisation de mes informations pour examiner ma candidature. *</span></label>
+            <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" id="privacy-consent" name="privacyConsent" value="Oui" required class="accent-navy w-4 h-4 mt-1"><span class="text-xs sm:text-sm text-charcoal/90">J’ai pris connaissance de la politique de confidentialité et j’accepte l’utilisation de mes informations pour examiner ma candidature. *</span></label>
           </div>
           <div id="form-error-box" class="hidden mt-5 p-3.5 rounded-xl bg-bordeaux/10 border border-bordeaux text-bordeaux text-xs sm:text-sm font-medium"></div>
           <div class="flex items-center justify-between pt-8 mt-6 border-t border-cream-dark">
@@ -582,7 +587,7 @@
       errorBox.classList.add('hidden');
     }
     nextBtn.addEventListener('click', () => {
-      if (currentStep === 1 && (!form.fullName.value.trim() || !form.email.value.trim())) {
+      if (currentStep === 1 && (!form.fullName.value.trim() || !form.email.value.trim() || !form.phone.value.trim() || !form.cityCountry.value.trim() || !form.companyRole.value.trim())) {
         errorBox.textContent = 'Veuillez compléter vos coordonnées.';
         errorBox.classList.remove('hidden');
         return;
@@ -590,16 +595,46 @@
       if (currentStep < totalSteps) { currentStep++; updateStepUI(); }
     });
     prevBtn.addEventListener('click', () => { if (currentStep > 1) { currentStep--; updateStepUI(); } });
-    form.addEventListener('submit', (e) => {
+    const submitErrorMessage = 'L’envoi de votre candidature n’a pas abouti. Merci de réessayer dans quelques instants. Si le problème continue, contactez Le Cercle Expansion à l’adresse 2aazimmo@gmail.com.';
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!form.fullName.value.trim() || !form.email.value.trim() || !form.phone.value.trim() || !form.cityCountry.value.trim() || !form.companyRole.value.trim()) {
+        errorBox.textContent = 'Veuillez compléter vos coordonnées.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
       if (!document.getElementById('privacy-consent').checked) {
         errorBox.textContent = 'Veuillez accepter la politique de confidentialité.';
         errorBox.classList.remove('hidden');
         return;
       }
-      form.classList.add('hidden');
-      document.getElementById('form-success-screen').classList.remove('hidden');
-      document.getElementById('success-summary-text').textContent = 'Merci ' + form.fullName.value + '. Votre candidature a bien été enregistrée.';
+      document.getElementById('candidature-replyto').value = form.email.value.trim();
+      const originalLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Envoi en cours…';
+      errorBox.classList.add('hidden');
+      try {
+        const response = await fetch('https://sendm8.com/f/2aazimmo@gmail.com', {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' }
+        });
+        let result = null;
+        try { result = await response.json(); } catch (parseError) { result = null; }
+        const delivered = response.ok && result && result.ok === true && !result.pending;
+        if (!delivered) {
+          throw new Error('delivery-failed');
+        }
+        form.classList.add('hidden');
+        document.getElementById('form-success-screen').classList.remove('hidden');
+        document.getElementById('success-summary-text').textContent = 'Merci ' + form.fullName.value + '. Votre candidature a bien été enregistrée.';
+      } catch (submitError) {
+        errorBox.textContent = submitErrorMessage;
+        errorBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalLabel;
+      }
     });
 
     function openLegalModal(key) {
